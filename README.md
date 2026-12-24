@@ -18,6 +18,15 @@
 
 ## Установка
 
+Из GitHub (рекомендуется):
+
+```bash
+git clone https://github.com/Liachim7/llm-balance.git /tmp/llm-balance
+cp -r /tmp/llm-balance/llm-balance/ ~/.local/share/noctalia/plugins/llm-balance-v1/
+```
+
+Либо из локальной копии проекта:
+
 ```bash
 cp -r llm-balance/ ~/.local/share/noctalia/plugins/llm-balance-v1/
 noctalia plugins lint ~/.local/share/noctalia/plugins/llm-balance-v1

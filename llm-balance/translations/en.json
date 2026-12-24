@@ -12,7 +12,7 @@
     "requests_24h": "Requests (24h)",
     "requests_short": "req",
     "requests_total": "Requests (total)",
-    "title": "PulseHack Tokens",
+    "title": "LLM Balance",
     "today": "Last 24 hours",
     "tokens_24h": "Tokens (24h)",
     "total": "Total",
@@ -20,7 +20,7 @@
     "used": "Used",
     "used_short": "Used",
     "key": "API keys",
-    "key_placeholder": "Paste PulseHack key (sk-…)",
+    "key_placeholder": "Paste API key (sk-…)",
     "key_source_file": "No saved key: using the key from the file configured in settings.",
     "key_source_saved": "Using the key saved here.",
     "save_key": "Add",
@@ -47,11 +47,16 @@
     "summary_used": "Used (total)",
     "summary_errors": "Failed keys",
     "unlimited": "unlimited",
-    "retry_in": "retry in %d s"
+    "retry_in": "retry in %d s",
+    "provider_pulsehack": "PulseHack",
+    "provider_openrouter": "OpenRouter",
+    "provider_openai-billing": "OpenAI billing",
+    "provider_litellm": "LiteLLM",
+    "base_url_placeholder": "Base URL, e.g. https://api.example.com"
   },
   "settings": {
     "api_url": {
-      "description": "PulseHack panel endpoint that validates the key and returns usage.",
+      "description": "Full URL override for the PulseHack endpoint (empty = provider defaults).",
       "label": "API URL"
     },
     "bar_mode": {
@@ -81,7 +86,7 @@
       "label": "Key variable"
     },
     "refresh_seconds": {
-      "description": "How often the usage is refreshed from PulseHack.",
+      "description": "How often the balance is refreshed from the provider.",
       "label": "Refresh interval (seconds)"
     }
   },
@@ -93,6 +98,6 @@
   },
   "tooltip": {
     "error": "Error",
-    "title": "PulseHack"
+    "title": "LLM Balance"
   }
 }

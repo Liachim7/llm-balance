@@ -12,7 +12,7 @@
     "requests_24h": "Запросов (24ч)",
     "requests_short": "запр.",
     "requests_total": "Запросов (всего)",
-    "title": "PulseHack Tokens",
+    "title": "LLM Balance",
     "today": "За последние 24 часа",
     "tokens_24h": "Токенов (24ч)",
     "total": "Всего",
@@ -20,7 +20,7 @@
     "used": "Использовано",
     "used_short": "Исп.",
     "key": "API-ключи",
-    "key_placeholder": "Вставьте ключ PulseHack (sk-…)",
+    "key_placeholder": "Вставьте API-ключ (sk-…)",
     "key_source_file": "Сохранённых ключей нет: используется ключ из файла в настройках.",
     "key_source_saved": "Используется сохранённый здесь ключ.",
     "save_key": "Добавить",
@@ -47,11 +47,16 @@
     "summary_used": "Использовано (сумма)",
     "summary_errors": "Ключи с ошибкой",
     "unlimited": "без лимита",
-    "retry_in": "повтор через %d с"
+    "retry_in": "повтор через %d с",
+    "provider_pulsehack": "PulseHack",
+    "provider_openrouter": "OpenRouter",
+    "provider_openai-billing": "OpenAI billing",
+    "provider_litellm": "LiteLLM",
+    "base_url_placeholder": "Базовый URL, напр. https://api.example.com"
   },
   "settings": {
     "api_url": {
-      "description": "Метод панели PulseHack для проверки ключа и получения статистики.",
+      "description": "Полный URL-переопределение для эндпоинта PulseHack (пусто = стандартный).",
       "label": "URL API"
     },
     "bar_mode": {
@@ -81,7 +86,7 @@
       "label": "Имя переменной"
     },
     "refresh_seconds": {
-      "description": "Как часто обновлять статистику из PulseHack.",
+      "description": "Как часто обновлять баланс у провайдера.",
       "label": "Интервал обновления (сек)"
     }
   },
@@ -93,6 +98,6 @@
   },
   "tooltip": {
     "error": "Ошибка",
-    "title": "PulseHack"
+    "title": "LLM Balance"
   }
 }

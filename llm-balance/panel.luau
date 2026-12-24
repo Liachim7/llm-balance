@@ -1,7 +1,7 @@
 --!nonstrict
--- PulseHack Tokens — details panel.
+-- LLM Balance — details panel.
 -- Overview of remaining/used tokens, today's traffic, usage by model and the
--- most recent requests. Also manages saved keys: add, switch, pin the main key
+-- most recent requests. Also manages saved keys: add, switch, pin, rename
 -- and remove, with the selection persisted by the service.
 
 local shared = require("./shared.luau")
@@ -89,7 +89,7 @@ local function build_overview()
     }),
     ui.row({ align = "baseline", justify = "space_between", gap = 8, fill = true }, {
       ui.label({
-        text = shared.format_tokens(data.remain_tokens),
+        text = shared.fmt_amount(data.remain_tokens, data.unit),
         fontSize = 26,
         fontWeight = "bold",
         color = "primary",
@@ -116,7 +116,7 @@ local function build_overview()
         color = "on_surface_variant",
       }),
       ui.label({
-        text = string.format("%s / %s", shared.format_tokens(data.used_tokens), shared.format_tokens(data.total_tokens)),
+        text = string.format("%s / %s", shared.fmt_amount(data.used_tokens, data.unit), shared.fmt_amount(data.total_tokens, data.unit)),
         fontSize = 12,
         color = "on_surface_variant",
       }),
@@ -323,6 +323,8 @@ local save_hint = ""
 local rename_id = nil
 local rename_input = ""
 local rename_gen = 0
+local key_provider = "pulsehack"
+local key_base_url = ""
 
 local function send_key_command(payload)
   noctalia.state.set(STATE_COMMAND, payload)
@@ -340,6 +342,17 @@ local function on_label_change(text)
   key_label_input = text or ""
 end
 
+local function on_base_url_change(text)
+  key_base_url = text or ""
+end
+
+local function select_provider(pid)
+  return function()
+    key_provider = pid
+    render()
+  end
+end
+
 local function add_key()
   local v = shared.trim(key_input)
   if v == "" then
@@ -347,9 +360,16 @@ local function add_key()
     render()
     return
   end
-  send_key_command({ action = "add_key", key = v, label = shared.trim(key_label_input) })
+  send_key_command({
+    action = "add_key",
+    key = v,
+    label = shared.trim(key_label_input),
+    provider = key_provider,
+    base_url = shared.trim(key_base_url),
+  })
   key_input = ""
   key_label_input = ""
+  key_base_url = ""
   save_hint = ""
   key_input_gen = key_input_gen + 1
   render()
@@ -456,7 +476,7 @@ local function build_key_row(item)
 
   local snap = find_snapshot(item.id)
   local title = item.label ~= "" and item.label or item.masked
-  local subtitle = item.masked
+  local subtitle = item.masked .. " · " .. (item.provider or "pulsehack")
   if type(snap) == "table" then
     if snap.error then
       subtitle = subtitle .. " · " .. shared.redact(snap.error)
@@ -465,7 +485,7 @@ local function build_key_row(item)
         subtitle = subtitle .. " · " .. snap.package_name
       end
       subtitle = subtitle .. string.format(" · %s (%s)",
-        shared.format_tokens(tonumber(snap.remain_tokens) or 0),
+        shared.fmt_amount(tonumber(snap.remain_tokens) or 0, snap.unit),
         shared.format_percent(tonumber(snap.used_pct) or 0))
     end
   elseif item.package_name and item.package_name ~= "" then
@@ -579,6 +599,27 @@ local function build_key_card()
       color = "on_surface_variant",
     }))
   end
+  local provider_ids = { "pulsehack", "openrouter", "openai-billing", "litellm" }
+  local provider_buttons = {}
+  for _, pid in ipairs(provider_ids) do
+    table.insert(provider_buttons, ui.button({
+      text = noctalia.tr("panel.provider_" .. pid),
+      variant = key_provider == pid and "secondary" or "ghost",
+      controlSize = "sm",
+      onClick = select_provider(pid),
+    }))
+  end
+  table.insert(rows, ui.row({ gap = 6, align = "center", fill = true }, provider_buttons))
+  if key_provider == "openai-billing" or key_provider == "litellm" then
+    table.insert(rows, ui.input({
+      key = "api_key_base_" .. tostring(key_input_gen),
+      placeholder = noctalia.tr("panel.base_url_placeholder"),
+      controlSize = "sm",
+      fill = true,
+      onChange = on_base_url_change,
+      onSubmit = on_key_submit,
+    }))
+  end
   table.insert(rows, ui.row({ gap = 8, align = "center", fill = true }, {
     ui.input({
       key = "api_key_input_" .. tostring(key_input_gen),
@@ -633,15 +674,20 @@ render = function()
 
   local body = {}
   if type(data) == "table" then
+    local is_tokens = data.unit ~= "usd"
     table.insert(body, build_overview())
-    table.insert(body, build_today())
-    table.insert(body, build_models())
+    if is_tokens then
+      table.insert(body, build_today())
+      table.insert(body, build_models())
+    end
     table.insert(body, build_allowed_models())
     local summary = build_summary()
     if summary then
       table.insert(body, summary)
     end
-    table.insert(body, build_recent())
+    if is_tokens then
+      table.insert(body, build_recent())
+    end
     local footer = noctalia.tr("panel.updated") .. " " .. shared.format_clock(data.fetched_at)
     if type(error_text) == "string" and error_text ~= "" then
       footer = footer .. " · " .. noctalia.tr("status.stale")

@@ -1,18 +1,18 @@
-id = "liachim/pulsehack"
-name = "PulseHack Tokens"
-version = "2.0.0"
+id = "liachim/llm-balance"
+name = "LLM Balance"
+version = "1.0.0"
 plugin_api = 43
 author = "liachim"
 license = "MIT"
 icon = "gauge"
-description = "Shows PulseHack token balance and usage in the Noctalia bar and panel."
+description = "Shows LLM API token/credit balance (PulseHack, OpenRouter, one-api/new-api, LiteLLM) in the Noctalia bar and panel."
 dependencies = []
 tags = ["monitoring", "utility"]
 
 # Bar widget ---------------------------------------------------------------
 
 [[widget]]
-id = "pulsehack-tokens"
+id = "balance"
 entry = "widget.luau"
 
   [[widget.setting]]
@@ -92,5 +92,5 @@ key = "api_url"
 type = "string"
 label_key = "settings.api_url.label"
 description_key = "settings.api_url.description"
-default = "https://pulsehack.ru/panel-api/key/check"
+default = ""
 advanced = true

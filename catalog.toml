@@ -1,0 +1,15 @@
+# Local plugin source catalog for Noctalia.
+# One [[plugin]] row per plugin subdirectory.
+
+[[plugin]]
+id = "liachim/pulsehack"
+name = "PulseHack Tokens"
+version = "2.0.0"
+updated_at = 1798152800
+added_at = 1798065864
+author = "liachim"
+license = "MIT"
+icon = "gauge"
+description = "Shows PulseHack token balance and usage in the Noctalia bar and panel."
+plugin_api = 43
+tags = ["monitoring", "utility"]

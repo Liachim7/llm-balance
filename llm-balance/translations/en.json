@@ -1,0 +1,98 @@
+{
+  "panel": {
+    "by_model": "By model",
+    "close": "Close",
+    "completion_tokens": "Completion tokens",
+    "empty": "No data yet.",
+    "no_data": "No data",
+    "prompt_tokens": "Prompt tokens",
+    "recent": "Recent requests",
+    "refresh_hint": "Refresh",
+    "remaining": "remaining",
+    "requests_24h": "Requests (24h)",
+    "requests_short": "req",
+    "requests_total": "Requests (total)",
+    "title": "PulseHack Tokens",
+    "today": "Last 24 hours",
+    "tokens_24h": "Tokens (24h)",
+    "total": "Total",
+    "updated": "Updated",
+    "used": "Used",
+    "used_short": "Used",
+    "key": "API keys",
+    "key_placeholder": "Paste PulseHack key (sk-…)",
+    "key_source_file": "No saved key: using the key from the file configured in settings.",
+    "key_source_saved": "Using the key saved here.",
+    "save_key": "Add",
+    "clear_key": "Clear all",
+    "key_empty": "Enter a key first.",
+    "keys": "API keys",
+    "keys_hint": "Add keys here; click switch to poll another one. The pinned key is the main one.",
+    "keys_empty": "No saved keys yet.",
+    "key_label_placeholder": "Label (optional)",
+    "key_active": "active",
+    "key_pinned": "main",
+    "key_switch": "Switch to this key",
+    "key_pin": "Make main key",
+    "key_unpin": "Unpin main key",
+    "key_remove": "Remove key",
+    "key_rename": "Rename key",
+    "key_rename_save": "Save label",
+    "rename_placeholder": "New label",
+    "cancel": "Cancel",
+    "allowed_models": "Allowed models",
+    "summary": "All keys",
+    "summary_keys": "Keys (ok / total)",
+    "summary_remaining": "Remaining (total)",
+    "summary_used": "Used (total)",
+    "summary_errors": "Failed keys",
+    "unlimited": "unlimited",
+    "retry_in": "retry in %d s"
+  },
+  "settings": {
+    "api_url": {
+      "description": "PulseHack panel endpoint that validates the key and returns usage.",
+      "label": "API URL"
+    },
+    "bar_mode": {
+      "description": "What the bar widget displays.",
+      "label": "Bar display",
+      "options": {
+        "both": "Percent and remaining",
+        "pct": "Used percent",
+        "remaining": "Remaining tokens",
+        "used": "Used tokens"
+      }
+    },
+    "bar_show_glyph": {
+      "description": "Show a gauge glyph before the bar text.",
+      "label": "Show glyph"
+    },
+    "key_id": {
+      "description": "Key ID (from the panel key list) displayed by this widget. Empty = active key.",
+      "label": "Key ID"
+    },
+    "key_file": {
+      "description": "Environment file holding the API key (used when no keys are saved).",
+      "label": "Key file"
+    },
+    "key_name": {
+      "description": "Variable name of the API key inside the key file.",
+      "label": "Key variable"
+    },
+    "refresh_seconds": {
+      "description": "How often the usage is refreshed from PulseHack.",
+      "label": "Refresh interval (seconds)"
+    }
+  },
+  "status": {
+    "active": "active",
+    "error": "Error",
+    "loading": "Loading…",
+    "stale": "stale"
+  },
+  "tooltip": {
+    "error": "Error",
+    "title": "PulseHack"
+  }
+}

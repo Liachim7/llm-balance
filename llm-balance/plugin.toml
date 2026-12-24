@@ -1,0 +1,96 @@
+id = "liachim/pulsehack"
+name = "PulseHack Tokens"
+version = "2.0.0"
+plugin_api = 43
+author = "liachim"
+license = "MIT"
+icon = "gauge"
+description = "Shows PulseHack token balance and usage in the Noctalia bar and panel."
+dependencies = []
+tags = ["monitoring", "utility"]
+
+# Bar widget ---------------------------------------------------------------
+
+[[widget]]
+id = "pulsehack-tokens"
+entry = "widget.luau"
+
+  [[widget.setting]]
+  key = "bar_mode"
+  type = "select"
+  label_key = "settings.bar_mode.label"
+  description_key = "settings.bar_mode.description"
+  default = "pct"
+  options = [
+    { value = "pct", label_key = "settings.bar_mode.options.pct" },
+    { value = "remaining", label_key = "settings.bar_mode.options.remaining" },
+    { value = "used", label_key = "settings.bar_mode.options.used" },
+    { value = "both", label_key = "settings.bar_mode.options.both" },
+  ]
+
+  [[widget.setting]]
+  key = "bar_show_glyph"
+  type = "bool"
+  label_key = "settings.bar_show_glyph.label"
+  description_key = "settings.bar_show_glyph.description"
+  default = true
+
+  [[widget.setting]]
+  key = "key_id"
+  type = "string"
+  label_key = "settings.key_id.label"
+  description_key = "settings.key_id.description"
+  default = ""
+
+# Panel --------------------------------------------------------------------
+
+[[panel]]
+id = "panel"
+entry = "panel.luau"
+width = 440
+height = "content"
+max_height = 640
+placement = "floating"
+position = "auto"
+open_near_click = true
+keyboard_focus = "on_demand"
+dismiss_on_outside_click = true
+
+# Service ------------------------------------------------------------------
+
+[[service]]
+id = "service"
+entry = "service.luau"
+
+# Plugin settings ----------------------------------------------------------
+
+[[setting]]
+key = "key_file"
+type = "string"
+label_key = "settings.key_file.label"
+description_key = "settings.key_file.description"
+default = "~/.config/litellm/env"
+
+[[setting]]
+key = "key_name"
+type = "string"
+label_key = "settings.key_name.label"
+description_key = "settings.key_name.description"
+default = "PULSEHACK_50M_API_KEY"
+
+[[setting]]
+key = "refresh_seconds"
+type = "int"
+label_key = "settings.refresh_seconds.label"
+description_key = "settings.refresh_seconds.description"
+default = 60
+min = 15
+max = 3600
+
+[[setting]]
+key = "api_url"
+type = "string"
+label_key = "settings.api_url.label"
+description_key = "settings.api_url.description"
+default = "https://pulsehack.ru/panel-api/key/check"
+advanced = true

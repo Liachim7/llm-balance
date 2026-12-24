@@ -1,13 +1,22 @@
-# PROGRESS
+# LLM Balance — прогресс
 
-- [x] Изучены формат плагинов Noctalia и API PulseHack.
-- [x] Создан плагин `liachim/pulsehack` (service/widget/panel/translations).
-- [x] `noctalia plugins lint`: 0 ошибок, 0 предупреждений.
-- [x] Источник `pulsehack` подключён, плагин включён, виджет добавлен в бар.
-- [x] Проверено отображение в баре (27.3%) и панели (остаток, 24ч, модели, последние запросы).
-- [x] Локальный git-коммит, документация, `SYSTEM.md`.
-- [x] Итерация 2: углы карточек/прогресса панели прямые (`radius = 0`), в панель добавлены поле для ввода ключа, кнопки «Сохранить»/«Очистить» (ключ пишется в data-dir плагина с правами 600, источник ключа отображается). Проверено скриншотом (`grim`): скруглений у панели нет. Коммит `6761424`.
-- [x] Итерация 3: синхронизация документации (SPEC/SETUP/PLAN/WORKFLOW_RESUME/README/AGENTS), исправление `bar.top.end` → `bar.top.start`, описаний `key_file` в en/ru, корневой README и AGENTS проекта, Report 05 v3; тег `v1`.
-- [x] Итерация 4: мультиключи (`keys.json`, миграция старого `key` в `main`), переключение активного ключа, закрепление главного ключа (`pinned`), добавление/удаление ключей; id виджета `pill` → `pulsehack-tokens` (в `plugin.toml`, `bar.top.start`, документации). Проверено: добавлен старый ключ `FunPay 100M (старый)` (ошибка 404), переключение и закрепление сохраняются после перезагрузки плагина, итог — `active=main`, `pinned=main`. Финальный коммит и тег `v1` — см. отчёт.
-- [x] Итерация 5 (финал): плагин перенесён в систему `/home/liachim/.local/share/noctalia/plugins/pulsehack-tokens-v1` (копия `pulsehack/`, `catalog.toml`, `docs/`, `README.md`, `AGENTS.md`), источник `pulsehack` переключён на системный путь, lint 0/0, плагин включён и опрашивает ключ `main`; проект заморожен, документация/Report 05 v5/SYSTEM.md обновлены.
-- [x] Итерация 6 (v2.0.0, ветка v2): `allowed_models` в снимке + секция «Доступные модели» панели; немедленный re-poll при `set_active` (инвалидация in-flight); быстрый retry с backoff при ошибках сети + stale-данные вместо сброса; метка ключа — главный заголовок виджета/панели + команда `rename_key` (кнопка ✏); опрос всех сохранённых ключей каждый цикл (`pulsehack.all`, per-key данные в списке, сводка при ≥2 ключах); multi-instance виджеты через per-instance `key_id` (`[widget.<имя>] type="liachim/pulsehack:pulsehack-tokens"`). Живые тесты: мультиключ (фейковый ключ → ошибка без утечки, переключение, per-key отображение на двух виджетах), rename end-to-end, удаление. Коммиты 0422bc6 → 9c19784 → 497128e → b96a5da → d37a16e; lint 0/0.
+## Итерация 1 (v1.0.0, master)
+
+Коммиты: d502b21 (порт из pulsehack-tokens v2, 284117b) → 7906490 (providers: multi-provider core, per-key provider+base_url, usd, стейты llmbalance.*) → c928c87 (panel/widget/plugin: provider select + base_url форма, usd форматирование, id liachim/llm-balance, i18n) → docs (SPEC/SETUP/PLAN/PROGRESS/README/catalog).
+
+### Сделано
+- Универсализация: 4 адаптера провайдеров (pulsehack токены; openrouter/openai-billing/litellm USD), per-key provider+base_url, нормализованные снимки с unit.
+- Смена id: liachim/pulsehack → liachim/llm-balance; авто-миграция ключей из старого keys.json (проверена: ключ 1798151120 'PulseHack' переехал, работает).
+- Унаследовано из pulsehack-tokens v2: multi-key опрос со stale-снимками, retry backoff, rename, multi-instance key_id/bar_mode, секция allowed models, сводка.
+
+### Тесты (живые)
+- `noctalia plugins lint` → 0 errors 0 warnings.
+- Миграция: keys.json новый, 1 ключ pulsehack, last_ok_at обновляется.
+- E2E pulsehack: данные реального ключа опрашиваются через providers-конвейер.
+- Ошибка: фейковый ключ (sk-test-fake-999) → «Ключ не найден. Проверьте правильность ввода.» без утечки ключа; реальный ключ продолжал обновляться; после remove_key — чисто.
+- Виджет: `noctalia msg plugin liachim/llm-balance:balance all refresh` → dispatched 1.
+- Старая копия pulsehack-tokens-v1 удалена; в ~/~local/share/noctalia/plugins/ только llm-balance-v1.
+
+### Без живого теста
+- openrouter / openai-billing / litellm (нет ключей) — адаптеры по публичным докам API.
+- ChatGPT/Codex подписки — не поддерживаются (нет публичного balance-эндпоинта), отражено в docs.

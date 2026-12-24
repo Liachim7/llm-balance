@@ -1,11 +1,15 @@
-# PLAN
+# LLM Balance — план
 
-1. Изучить формат плагинов Noctalia (plugin_api 43) и API PulseHack.
-2. Создать плагин `liachim/pulsehack`: манифест, service, widget, panel, переводы, README.
-3. Проверить `noctalia plugins lint`.
-4. Подключить локальный источник `pulsehack`, включить плагин, добавить виджет в `bar.top.start`.
-5. Проверить в баре и панели (скриншоты grim), обновить документацию и `SYSTEM.md`.
-6. Итерация 2: прямые углы панели/карточек (`radius = 0`), ввод/сохранение/очистка ключа в панели (приоритет над `key_file`), обновление документации и отчёта.
-7. Итерация 4: несколько ключей (`keys.json`, переключение active, закрепление pinned/главного ключа, удаление), переименование id виджета в `pulsehack-tokens` для релевантного названия в списке виджетов, обновление документации и отчёта.
-8. Итерация 5 (финал): перенос плагина в систему — `/home/liachim/.local/share/noctalia/plugins/pulsehack-tokens-v1`, переключение источника `pulsehack` на системный путь, проверка, обновление документации/отчёта/SYSTEM.md, проект заморожен.
-9. Итерация 6 (v2.0.0): закрытие 6 жалоб — `allowed_models`; мгновенное обновление при `set_active`; retry backoff + stale при пропаже сети; метка ключа главная + `rename_key`; опрос всех ключей каждый цикл (per-key данные + сводка); multi-instance виджеты с per-instance `key_id`.
+## v1 (готово)
+
+1. Порт из pulsehack-tokens v2 (284117b) → новый проект `llm-balance-v1`.
+2. providers.luau: адаптеры pulsehack / openrouter / openai-billing / litellm, unit tokens|usd, normalize.
+3. service: per-key provider+base_url, run_steps, стейты `llmbalance.*`, retry backoff, авто-миграция из pulsehack.
+4. UI: provider-кнопки + base_url в панели, fmt_amount по unit, стейты и id `liachim/llm-balance`.
+5. Установка, миграция ключей, живые тесты (pulsehack e2e, фейковый ключ → ошибка без утечки).
+6. Документация (SPEC/SETUP/PROGRESS/README).
+
+## Будущее (не планируется)
+
+- Живые тесты openrouter/openai-billing/litellm при появлении ключей.
+- Возможные новые адаптеры по запросу.

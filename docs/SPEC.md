@@ -1,17 +1,45 @@
-# SPEC
+# LLM Balance — спецификация (v1.0.0)
 
-## Назначение
+Плагин Noctalia Shell (plugin_api 43, Luau), id `liachim/llm-balance`.
+Эволюция pulsehack-tokens v2: мультипровайдерный мониторинг баланса LLM API-ключей.
 
-Виджет бара Noctalia и панель с деталями расхода токенов PulseHack. Версия 2.0.0, `plugin_api = 43`. Плагин установлен в систему: `/home/liachim/.local/share/noctalia/plugins/pulsehack-tokens-v1` (источник `pulsehack`, kind=path; имя папки историческое, внутри — актуальная версия); проект `ai-forge/pulsehack-tokens/pulsehack-tokens-v1` — исходник (ветка v2).
+## Архитектура
 
-## Функциональность
+### providers.luau — реестр адаптеров
+Каждый адаптер: `{ id, unit ("tokens"|"usd"), default_base_url, needs_base_url, build(key, base_url, api_url) -> steps|nil+err, parse(decoded_steps) -> fields|nil+err }`.
 
-- Service `liachim/pulsehack:service`: опрашивает `POST https://pulsehack.ru/panel-api/key/check` с телом `{"key": "<ключ>", "club_ui": true}` с интервалом `refresh_seconds` (по умолчанию 60 с, минимум 15 с). За каждый цикл опрашиваются ВСЕ сохранённые ключи (параллельные запросы, по одному на ключ); при ошибке сети — быстрый повтор с backoff (`min(3·2^n, refresh_seconds)` с), сброс счётчика при успехе; данные последнего успешного снимка сохраняются (stale) до восстановления. При отсутствии ключей используется fallback `key_file`.
-- Ключи не хранятся в `settings.toml` и не пишутся в логи. Хранилище нескольких ключей — `~/.local/state/noctalia/plugins/data/liachim/pulsehack/keys.json` (каталог `0700`, файл `0600`), схема `{version=1, keys=[{id,label,key,added_at,last_ok_at,last_error,package_name,used_pct}], active=<id>, pinned=<id>}`:
-  - `active` — ключ, который сейчас опрашивается; `pinned` — закреплённый главный ключ (закрепление также делает ключ активным, открепление снимает закрепление);
-  - при первом запуске старый одиночный файл `.../pulsehack/key` автоматически переносится в `keys.json` как `id="main"`, `label="PulseHack 50M"`, `active`+`pinned`, затем удаляется;
-  - если сохранённых ключей нет, используется `key_file` (`~/.config/litellm/env`, переменная `key_name` = `PULSEHACK_50M_API_KEY`).
-- Публикация в `noctalia.state`: `pulsehack.data` (снимок активного ключа; в снимке: `label`, `package_name`, `allowed_models`, `unlimited`, токены, статистика, `by_model`, `recent_logs`), `pulsehack.all` (`{items=[{id, ...снимок | {error, fetched_at}}], fetched_at}` — снимки всех ключей), `pulsehack.error`, `pulsehack.status` (`{loading, last_ok_at, error, retry_in}`), `pulsehack.keys` (`{items=[{id,label,masked,active,pinned,added_at,last_ok_at,last_error,package_name,used_pct}], active, pinned, has_file_fallback}`); команда `pulsehack.command`: `refresh`, `save_key`/`add_key` (`key`, опционально `label`), `set_active` (`id`; немедленный re-poll, in-flight запросы инвалидируются), `rename_key` (`id`, `label`), `pin_key` (`id`), `remove_key` (`id`), `clear_key`; состояние `pulsehack.key_saved` — метка времени, когда ключи есть, иначе `nil`.
-- Widget `liachim/pulsehack:pulsehack-tokens`: процент использования (режимы `pct`/`remaining`/`used`/`both`), значок `gauge`, тултип со сводкой (заголовок — метка ключа); ЛКМ открывает панель, СКМ — обновление; при >= 90% цвет `error`; при ошибке сети данные не сбрасываются (stale, глиф окрашивается в `error`, ошибка — в тултипе). Per-instance настройка `key_id` — показывать конкретный ключ вместо активного: в `settings.toml` можно создать несколько инстансов вида `[widget.<имя>]` `type = "liachim/pulsehack:pulsehack-tokens"` + `key_id = "<id>"` (id — из `pulsehack.keys`). Основной виджет установлен в `bar.top.start`.
-- Panel `liachim/pulsehack:panel`: заголовок — метка ключа (пакет — второстепенно), остаток/использовано/всего, прогресс-бар, 24ч статистика, разбивка по моделям, секция «Доступные модели» (`allowed_models` с текущим расходом по каждой), последние запросы; при >=2 ключах — сводка по всем ключам (остаток/использовано суммарно, ошибки); внизу блок «API-ключи»: список ключей с per-key данными (остаток, %, ошибка; метка, маскированный ключ, пакет), кнопки переключения (▶), переименования (✏ inline-поле), закрепления и удаления, строка добавления (пароль-поле ключа, поле метки, кнопка «Добавить»), подпись источника ключа из файла; кнопка обновления и закрытия; в футере при ошибке — «stale» и «повтор через N с».
-- Оформление: прямые углы (`radius = 0`) у карточек и прогресс-бара панели; активная строка ключа выделена фоном `surface_container_high` и рамкой `primary/0.45`; системные цветовые роли темы (Nord, тёмная), русский и английский переводы (`translations/{en,ru}.json`).
+- **pulsehack** — POST `{base}/panel-api/key/check`, body `{key, club_ui=true}`; tokens; `api_url` (настройка) переопределяет URL целиком. Парсинг: `data.stats` (by_model, requests, *_24h, prompt/completion/billed), `recent_logs`, `allowed_models`, remain/used/total/pct, unlimited.
+- **openrouter** — GET `{base}/api/v1/key` (Bearer), base по умолчанию `https://openrouter.ai`; usd; `data.{label,usage,limit,limit_remaining,is_free_tier}`; unlimited = limit пуст или <= 0.
+- **openai-billing** — два шага GET `{base}/v1/dashboard/billing/subscription` + `/v1/dashboard/billing/usage` (Bearer); usd; требует base_url (one-api/new-api/прокси); `hard_limit_usd`, `total_usage` (центы → /100).
+- **litellm** — GET `{base}/key/info?key=<key>` (Bearer); usd; требует base_url; `spend`, `max_budget`, `models`, `expires`; unlimited = max_budget пуст.
+
+`M.normalize(fields, unit)` заполняет недостающие поля нулями/пустыми; `M.order` — порядок для UI; `M.get(id)` с fallback на pulsehack.
+
+### service.luau
+- Стейты: `llmbalance.{data,error,status,command,keys,key_saved,all}`. `llmbalance.data` — снимок активного ключа (+`label`, `unit`, `allowed_models`), `llmbalance.all` — `{items=[{id, ...снимок|{error,fetched_at}}], fetched_at}`, `status` — `{loading, last_ok_at, error, retry_in}`.
+- poll_cycle: опрашивает ВСЕ ключи; per-key адаптер по `entry.provider` (default pulsehack); `run_steps` — последовательные HTTP-шаги с gen-guard; ошибки: network / HTTP N / invalid response / API msg / empty data.
+- Снимки: при ошибке сохраняются stale-поля (prev.error/prev.fetched_at), данные не пропадают.
+- Retry backoff: `min(3·2^n, refresh_seconds)`; сброс при успехе.
+- Авто-миграция: при пустом store читается `../pulsehack/keys.json` (provider=pulsehack).
+- STATE_COMMAND: `refresh`, `save_key`/`add_key` {key,label,provider,base_url}, `set_active` {id} (+мгновенный снимок из кэша), `pin_key` {id}, `rename_key` {id,label}, `remove_key` {id}, `clear_key`.
+- onIpc: `refresh`, `add_key` (payload=ключ), `set_active`/`pin_key`/`remove_key` (payload=строка id).
+- keys.json: `~/.local/state/noctalia/plugins/data/liachim/llm-balance/keys.json` (600): per-key `{id,label,key,provider,base_url?,added_at,last_ok_at,last_error,package_name,used_pct}`.
+
+### widget.luau (id `balance`)
+- Настройки инстанса: `bar_mode` (pct/remaining/used/both), `bar_show_glyph`, `key_id` (пусто = активный ключ).
+- `resolve_display()`: при `key_id` ищет снимок ключа в `llmbalance.all` (stale при ошибке), иначе `llmbalance.data`.
+- Значения форматируются по `unit`: токены (k/M) или `$` (`shared.fmt_amount`).
+- Tooltip: label (или package_name), used/remaining/total, today (только tokens), updated, ошибка.
+
+### panel.luau (id `panel`, 440px)
+- Overview (label-заголовок, remain крупно, progress, pct), Today, Models, Allowed models, Summary (при ≥2 ключах), Recent.
+- Список ключей: per-key снимок (masked · provider · package · остаток/ошибка), кнопки: сделать активным, ✏ rename (inline), pin, удалить.
+- Форма добавления: выбор провайдера (4 кнопки) + base_url (для openai-billing/litellm) + ключ + label.
+- При `unit=="usd"` секции Today/Models/Recent скрыты.
+
+### plugin.toml
+Настройки плагина: `key_file`, `key_name` (fallback при пустом store), `refresh_seconds` (15–3600, def 60), `api_url` (advanced; ТОЛЬКО pulsehack, полный URL-override).
+
+## Ограничения
+- Подписки ChatGPT/Codex НЕ поддерживаются: нет публичного balance-эндпоинта.
+- openrouter/openai-billing/litellm — адаптеры написаны по публичным докам API, живого теста не было (нет ключей); pulsehack протестирован e2e.

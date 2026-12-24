@@ -1,50 +1,79 @@
-# SETUP
+# LLM Balance — установка (v1.0.0)
 
-## Требования
-
-- Noctalia v5.8.0 (niri/Wayland), `plugin_api = 43`.
-- Ключ PulseHack: сохранённый в панели плагина (см. ниже) или в `/home/liachim/.config/litellm/env` (`PULSEHACK_50M_API_KEY`).
-
-## Подключение
-
-Плагин установлен в систему: `/home/liachim/.local/share/noctalia/plugins/pulsehack-tokens-v1` (копия `pulsehack/`, `catalog.toml`, `README.md`, `AGENTS.md`, `docs/`). Проект `ai-forge/pulsehack-tokens/pulsehack-tokens-v1` заморожен как исходный архив.
+## Установка
 
 ```bash
-noctalia plugins lint /home/liachim/.local/share/noctalia/plugins/pulsehack-tokens-v1
-noctalia msg plugins source add pulsehack path /home/liachim/.local/share/noctalia/plugins/pulsehack-tokens-v1
-noctalia msg plugins enable liachim/pulsehack
+# 1. Копия плагина в систему
+cp -r llm-balance/ ~/.local/share/noctalia/plugins/llm-balance-v1/
+
+# 2. Линт
+noctalia plugins lint ~/.local/share/noctalia/plugins/llm-balance-v1
+# ожидание: 0 errors, 0 warnings
+
+# 3. Источник и включение (settings.toml)
+# [[plugins.source]] kind="path" path="~/.local/share/noctalia/plugins/llm-balance-v1" name="llm-balance"
+# [plugins] enabled=["liachim/llm-balance"]
+
+# 4. Виджет в бар
+# bar.top.start: "liachim/llm-balance:balance"
+
+# 5. Применить
+noctalia msg config-reload
 ```
 
-Виджет: `liachim/pulsehack:pulsehack-tokens` в `bar.top.start` (или через Настройки → Панель → Виджеты).
+## Миграция с pulsehack-tokens
 
-Пример добавления в бар:
+Выполняется автоматически: при первом запуске с пустым хранилищем service читает старый
+`~/.local/state/noctalia/plugins/data/liachim/pulsehack/keys.json` и импортирует ключи
+(provider=pulsehack, active/pinned сохраняются). После проверки:
 
 ```bash
-noctalia msg config-set bar.top.start '["launcher","wallpaper","workspaces","media","spacer_2","ram","cpu","liachim/pulsehack:pulsehack-tokens"]'
+rm -rf ~/.local/share/noctalia/plugins/pulsehack-tokens-v1   # старая копия
+# settings.toml: убрать liachim/pulsehack из enabled и bar.top.start
 ```
 
-Панель: `noctalia msg panel-toggle liachim/pulsehack:panel` или ЛКМ по виджету.
+Старая папка данных `data/liachim/pulsehack` не удаляется (бэкап).
 
-## Ключи API
+## Провайдеры
 
-1. В панели плагина внизу в блоке «API-ключи» ввести ключ в поле «Ключ PulseHack (sk-…)», при желании метку и нажать «Добавить» — ключ запишется в `~/.local/state/noctalia/plugins/data/liachim/pulsehack/keys.json` (режим `0600`). Старый одиночный файл `.../pulsehack/key` переносится туда автоматически как ключ `main` (`PulseHack 50M`).
-2. В списке ключей: кнопка ▶ делает ключ активным (переключение опрашиваемого ключа сохраняется в `keys.json`), кнопка-булавка закрепляет/открепляет главный ключ (закрепление также делает его активным), корзина удаляет ключ. Активный ключ выделен, метки «основной» и «активный» показываются бейджами.
-3. Если ключ не добавлен, используется файл из настроек `key_file` (`~/.config/litellm/env`) и переменная `key_name` (`PULSEHACK_50M_API_KEY`).
-4. Каждый цикл (`refresh_seconds`) опрашиваются все сохранённые ключи; в списке панели у каждого ключа видны актуальные остаток/процент, при ошибке — её текст. Кнопка ✏ переименовывает ключ (метка — главный заголовок виджета и панели).
+| Provider | Endpoint | Единица | Base URL |
+|---|---|---|---|
+| pulsehack | POST `{base}/panel-api/key/check` | токены | `https://pulsehack.ru` |
+| openrouter | GET `{base}/api/v1/key` | USD | `https://openrouter.ai` |
+| openai-billing | GET `{base}/v1/dashboard/billing/{subscription,usage}` | USD | нужен (one-api/new-api/прокси) |
+| litellm | GET `{base}/key/info?key=...` | USD | нужен |
+
+Ключ добавляется в панели: провайдер → (base_url) → ключ → label.
+ChatGPT/Codex подписки НЕ поддерживаются (нет публичного balance-эндпоинта).
+
+## IPC-команды
+
+```bash
+noctalia msg plugin liachim/llm-balance:service all refresh
+noctalia msg plugin liachim/llm-balance:service all add_key 'sk-...'
+noctalia msg plugin liachim/llm-balance:service all set_active '1798151120'
+noctalia msg plugin liachim/llm-balance:service all pin_key '1798151120'
+noctalia msg plugin liachim/llm-balance:service all remove_key '1798151120'
+# виджет (несколько инстансов — target all):
+noctalia msg plugin liachim/llm-balance:balance all refresh
+```
 
 ## Несколько виджетов (по одному на ключ)
 
-Виджет поддерживает per-instance настройку `key_id`. Второй инстанс добавляется в `settings.toml`:
-
 ```toml
-[widget.phtest]
-type = "liachim/pulsehack:pulsehack-tokens"
-key_id = "1798151120"   # id ключа из списка панели (pulsehack.keys)
-bar_mode = "remaining"
-```
+# settings.toml
+[widget.pulse]
+type = "liachim/llm-balance:balance"
+key_id = "1798151120"          # пусто = активный ключ
+bar_mode = "remaining"          # pct/remaining/used/both
 
-и имя секции (`"phtest"`) — в конец массива `bar.top.start`. Идентификаторы ключей видны в панели или в `~/.local/state/noctalia/plugins/data/liachim/pulsehack/keys.json`.
+bar.top.start = [ ..., "liachim/llm-balance:balance", "pulse" ]
+```
 
 ## Настройки
 
-`refresh_seconds` (60), `key_file`, `key_name`, `api_url`; у виджета `bar_mode`, `bar_show_glyph` и per-instance `key_id` (пустая строка = активный ключ).
+- `refresh_seconds` (15–3600, def 60) — период опроса всех ключей.
+- `api_url` (advanced) — полный URL-override, ТОЛЬКО для pulsehack.
+- `key_file` / `key_name` — fallback-ключ из файла при пустом хранилище (def `~/.config/litellm/env`, `PULSEHACK_50M_API_KEY`).
+
+Данные: `~/.local/state/noctalia/plugins/data/liachim/llm-balance/keys.json` (600).

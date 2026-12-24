@@ -5,14 +5,15 @@
 -- Supports several saved keys with persisted switching and a pinned main key.
 
 local shared = require("./shared.luau")
+local providers = require("./providers.luau")
 
-local STATE_DATA = "pulsehack.data"
-local STATE_ERROR = "pulsehack.error"
-local STATE_STATUS = "pulsehack.status"
-local STATE_COMMAND = "pulsehack.command"
-local STATE_KEYS = "pulsehack.keys"
-local STATE_KEY_SAVED = "pulsehack.key_saved"
-local STATE_ALL = "pulsehack.all"
+local STATE_DATA = "llmbalance.data"
+local STATE_ERROR = "llmbalance.error"
+local STATE_STATUS = "llmbalance.status"
+local STATE_COMMAND = "llmbalance.command"
+local STATE_KEYS = "llmbalance.keys"
+local STATE_KEY_SAVED = "llmbalance.key_saved"
+local STATE_ALL = "llmbalance.all"
 
 local refresh_seconds = 60
 local last_poll = 0
@@ -161,6 +162,8 @@ local function load_store()
             last_error = type(item.last_error) == "string" and item.last_error or nil,
             package_name = type(item.package_name) == "string" and item.package_name or nil,
             used_pct = tonumber(item.used_pct),
+            provider = type(item.provider) == "string" and item.provider or "pulsehack",
+            base_url = type(item.base_url) == "string" and item.base_url or nil,
           })
         end
       end
@@ -197,6 +200,42 @@ local function load_store()
       end
     end
   end
+  -- migrate from the old pulsehack plugin data dir
+  if #store.keys == 0 then
+    local dir = data_dir()
+    if dir then
+      local old = noctalia.readFile(dir .. "/../pulsehack/keys.json")
+      if type(old) == "string" and old ~= "" then
+        local decoded = noctalia.json.decode(old)
+        if type(decoded) == "table" and type(decoded.keys) == "table" then
+          for _, item in ipairs(decoded.keys) do
+            if type(item) == "table" and type(item.key) == "string" and item.key ~= "" then
+              table.insert(store.keys, {
+                id = type(item.id) == "string" and item.id or tostring(#store.keys + 1),
+                label = type(item.label) == "string" and item.label or "",
+                key = strip_quotes(item.key),
+                added_at = tonumber(item.added_at) or os.time(),
+                last_ok_at = tonumber(item.last_ok_at),
+                last_error = type(item.last_error) == "string" and item.last_error or nil,
+                package_name = type(item.package_name) == "string" and item.package_name or nil,
+                used_pct = tonumber(item.used_pct),
+                provider = "pulsehack",
+              })
+            end
+          end
+          if type(decoded.active) == "string" then
+            store.active = decoded.active
+          end
+          if type(decoded.pinned) == "string" then
+            store.pinned = decoded.pinned
+          end
+          if #store.keys > 0 then
+            changed = true
+          end
+        end
+      end
+    end
+  end
   if not store.active then
     store.active = store.pinned
     if not store.active and #store.keys > 0 then
@@ -213,7 +252,7 @@ local function load_store()
   end
 end
 
-local function add_key(raw, label)
+local function add_key(raw, label, provider, base_url)
   local v = strip_quotes(raw or "")
   if v == "" then
     return nil
@@ -242,6 +281,8 @@ local function add_key(raw, label)
     label = display,
     key = v,
     added_at = os.time(),
+    provider = providers.exists(provider) and provider or "pulsehack",
+    base_url = type(base_url) == "string" and base_url ~= "" and base_url or nil,
   }
   table.insert(store.keys, item)
   store.active = id
@@ -299,6 +340,7 @@ local function publish_keys()
       last_error = item.last_error and shared.redact(item.last_error) or nil,
       package_name = item.package_name,
       used_pct = item.used_pct,
+      provider = item.provider or "pulsehack",
     })
   end
   noctalia.state.set(STATE_KEYS, {
@@ -325,80 +367,11 @@ local function fail(message)
   publish_status()
 end
 
-local function summarize(data, entry)
-  local stats = data.stats
-  if type(stats) ~= "table" then
-    stats = {}
-  end
-  local by_model = {}
-  if type(stats.by_model) == "table" then
-    for _, item in ipairs(stats.by_model) do
-      if type(item) == "table" then
-        table.insert(by_model, {
-          model = tostring(item.model or ""),
-          requests = tonumber(item.requests) or 0,
-          prompt_tokens = tonumber(item.prompt_tokens) or 0,
-          completion_tokens = tonumber(item.completion_tokens) or 0,
-          tokens = tonumber(item.tokens) or 0,
-        })
-      end
-    end
-  end
-  local recent = {}
-  if type(data.recent_logs) == "table" then
-    for _, item in ipairs(data.recent_logs) do
-      if type(item) == "table" then
-        table.insert(recent, {
-          created_at = tonumber(item.created_at) or 0,
-          model = tostring(item.model or ""),
-          prompt_tokens = tonumber(item.prompt_tokens) or 0,
-          completion_tokens = tonumber(item.completion_tokens) or 0,
-          tokens = tonumber(item.tokens) or 0,
-          use_time = tonumber(item.use_time) or 0,
-        })
-      end
-    end
-  end
-
-  local total = tonumber(data.total_tokens) or 0
-  local used = tonumber(data.used_tokens) or 0
-  local remain = tonumber(data.remain_tokens) or 0
-  local pct = tonumber(data.used_pct)
-  if not pct then
-    pct = total > 0 and (used / total * 100) or 0
-  end
-  local allowed_models = {}
-  if type(data.allowed_models) == "table" then
-    for _, m in ipairs(data.allowed_models) do
-      local s = tostring(m or "")
-      if s ~= "" then
-        table.insert(allowed_models, s)
-      end
-    end
-  end
-  return {
-    label = entry and tostring(entry.label or "") or "",
-    unlimited = data.unlimited == true,
-    allowed_models = allowed_models,
-    name = tostring(data.name or ""),
-    package_name = tostring(data.package_name or ""),
-    key_masked = tostring(data.key_masked or ""),
-    status = tostring(data.status or ""),
-    remain_tokens = remain,
-    used_tokens = used,
-    total_tokens = total,
-    used_pct = pct or 0,
-    requests = tonumber(stats.requests) or 0,
-    requests_24h = tonumber(stats.requests_24h) or 0,
-    tokens_24h = tonumber(stats.tokens_24h) or 0,
-    prompt_tokens = tonumber(stats.prompt_tokens) or 0,
-    completion_tokens = tonumber(stats.completion_tokens) or 0,
-    billed_tokens = tonumber(stats.billed_tokens) or 0,
-    expired_time = tonumber(data.expired_time) or -1,
-    by_model = by_model,
-    recent_logs = recent,
-    fetched_at = os.time(),
-  }
+local function build_snapshot(fields, entry)
+  local snapshot = providers.normalize(fields, nil)
+  snapshot.label = entry and tostring(entry.label or "") or ""
+  snapshot.fetched_at = os.time()
+  return snapshot
 end
 
 local function record_result(entry, ok, detail)
@@ -466,9 +439,9 @@ local function poll_cycle()
     publish_status()
     return
   end
-  local url = noctalia.getConfig("api_url")
-  if type(url) ~= "string" or shared.trim(url) == "" then
-    url = "https://pulsehack.ru/panel-api/key/check"
+  local api_url = noctalia.getConfig("api_url")
+  if type(api_url) ~= "string" then
+    api_url = nil
   end
   local active_entry = active_key_entry()
   local active_id = active_entry and active_entry.id or nil
@@ -485,7 +458,7 @@ local function poll_cycle()
     pending = math.max(pending - 1, 0)
     local current = find_key(entry.id)
     if result.ok then
-      local snapshot = summarize(result.data, entry)
+      local snapshot = build_snapshot(result.fields, entry)
       snapshots[entry.id] = snapshot
       record_result(current, true, snapshot)
       if entry.id == active_id then
@@ -521,47 +494,82 @@ local function poll_cycle()
       end
     end
   end
-  for _, entry in ipairs(targets) do
-    local body, enc_err = noctalia.json.encode({ key = entry.key, club_ui = true })
-    if not body then
-      on_key_done(entry, { ok = false, error = "encode: " .. tostring(enc_err) })
-    else
-      local started = noctalia.http({
-        url = shared.trim(url),
-        method = "POST",
-        headers = { "Content-Type: application/json", "Accept: application/json" },
-        body = body,
-      }, function(res)
+  local function run_steps(entry, adapter, steps, cb)
+    local results = {}
+    local function finish_err(err)
+      cb(entry, { ok = false, error = err })
+    end
+    local function run_next(i)
+      if gen ~= poll_gen then
+        return
+      end
+      if i > #steps then
+        local fields, perr = adapter.parse(results)
+        if type(fields) ~= "table" then
+          finish_err(tostring(perr or "parse failed"))
+        else
+          cb(entry, { ok = true, fields = fields })
+        end
+        return
+      end
+      local step = steps[i]
+      local opts = {
+        url = shared.trim(step.url),
+        method = step.method or "GET",
+        headers = step.headers or {},
+      }
+      if step.body ~= nil then
+        local body, enc_err = noctalia.json.encode(step.body)
+        if not body then
+          finish_err("encode: " .. tostring(enc_err))
+          return
+        end
+        opts.body = body
+      end
+      local started = noctalia.http(opts, function(res)
+        if gen ~= poll_gen then
+          return
+        end
         if not res.ok then
-          on_key_done(entry, { ok = false, error = "network error" })
+          finish_err("network error")
           return
         end
-        local decoded, dec_err = noctalia.json.decode(res.body or "")
-        if not decoded then
+        local decoded = noctalia.json.decode(res.body or "")
+        if type(decoded) ~= "table" then
           if res.status ~= 200 then
-            on_key_done(entry, { ok = false, error = "HTTP " .. tostring(res.status) })
+            finish_err("HTTP " .. tostring(res.status))
           else
-            on_key_done(entry, { ok = false, error = "invalid response: " .. tostring(dec_err) })
+            finish_err("invalid response")
           end
           return
         end
-        if res.status ~= 200 or decoded.success ~= true then
-          local msg = decoded.error or decoded.message or ("HTTP " .. tostring(res.status))
+        if res.status >= 400 then
+          local msg = decoded.error or decoded.message
           if type(msg) == "table" then
-            msg = msg.message or "error"
+            msg = msg.message
           end
-          on_key_done(entry, { ok = false, error = tostring(msg) })
+          finish_err(tostring(msg or ("HTTP " .. tostring(res.status))))
           return
         end
-        local data = decoded.data
-        if type(data) ~= "table" then
-          on_key_done(entry, { ok = false, error = "empty data" })
-          return
-        end
-        on_key_done(entry, { ok = true, data = data })
+        table.insert(results, decoded)
+        run_next(i + 1)
       end)
       if not started then
-        on_key_done(entry, { ok = false, error = "request not started" })
+        finish_err("request not started")
+      end
+    end
+    run_next(1)
+  end
+  for _, entry in ipairs(targets) do
+    if not providers.exists(entry.provider) then
+      on_key_done(entry, { ok = false, error = "unknown provider" })
+    else
+      local adapter = providers.get(entry.provider)
+      local steps, build_err = adapter.build(entry.key, entry.base_url, api_url)
+      if type(steps) ~= "table" then
+        on_key_done(entry, { ok = false, error = tostring(build_err or "build failed") })
+      else
+        run_steps(entry, adapter, steps, on_key_done)
       end
     end
   end
@@ -580,7 +588,7 @@ noctalia.state.watch(STATE_COMMAND, function(cmd)
   if action == "refresh" then
     request_refresh()
   elseif action == "save_key" or action == "add_key" then
-    local item = add_key(cmd.key, cmd.label)
+    local item = add_key(cmd.key, cmd.label, cmd.provider, cmd.base_url)
     if item then
       save_store()
       publish_keys()

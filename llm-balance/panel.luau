@@ -6,12 +6,12 @@
 
 local shared = require("./shared.luau")
 
-local STATE_DATA = "pulsehack.data"
-local STATE_ERROR = "pulsehack.error"
-local STATE_STATUS = "pulsehack.status"
-local STATE_COMMAND = "pulsehack.command"
-local STATE_KEYS = "pulsehack.keys"
-local STATE_ALL = "pulsehack.all"
+local STATE_DATA = "llmbalance.data"
+local STATE_ERROR = "llmbalance.error"
+local STATE_STATUS = "llmbalance.status"
+local STATE_COMMAND = "llmbalance.command"
+local STATE_KEYS = "llmbalance.keys"
+local STATE_ALL = "llmbalance.all"
 
 local data = nil
 local error_text = nil

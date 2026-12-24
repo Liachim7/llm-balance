@@ -72,6 +72,21 @@ function M.format_clock(ts)
   return os.date("%H:%M:%S", t)
 end
 
+function M.format_money(value)
+  local n = tonumber(value) or 0
+  if math.abs(n) >= 100 then
+    return string.format("$%.0f", n)
+  end
+  return string.format("$%.2f", n)
+end
+
+function M.fmt_amount(value, unit)
+  if unit == "usd" then
+    return M.format_money(value)
+  end
+  return M.format_tokens(value)
+end
+
 function M.redact(text)
   if type(text) ~= "string" then
     return ""

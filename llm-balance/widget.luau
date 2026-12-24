@@ -1,16 +1,16 @@
 --!nonstrict
--- PulseHack Tokens — bar widget.
+-- LLM Balance — bar widget.
 -- Left click opens the details panel, middle click asks the service to refresh.
 
 local shared = require("./shared.luau")
 
-local STATE_DATA = "pulsehack.data"
-local STATE_ERROR = "pulsehack.error"
-local STATE_STATUS = "pulsehack.status"
-local STATE_ALL = "pulsehack.all"
-local STATE_COMMAND = "pulsehack.command"
+local STATE_DATA = "llmbalance.data"
+local STATE_ERROR = "llmbalance.error"
+local STATE_STATUS = "llmbalance.status"
+local STATE_ALL = "llmbalance.all"
+local STATE_COMMAND = "llmbalance.command"
 
-local PANEL_ID = "liachim/pulsehack:panel"
+local PANEL_ID = "liachim/llm-balance:panel"
 
 local data = nil
 local error_text = nil
@@ -64,12 +64,13 @@ end
 local function primary_text(d)
   local mode = bar_mode()
   local pct = shared.format_percent(d.used_pct)
+  local unit = d.unit
   if mode == "remaining" then
-    return shared.format_tokens(d.remain_tokens)
+    return shared.fmt_amount(d.remain_tokens, unit)
   elseif mode == "used" then
-    return shared.format_tokens(d.used_tokens)
+    return shared.fmt_amount(d.used_tokens, unit)
   elseif mode == "both" then
-    return pct .. " · " .. shared.format_tokens(d.remain_tokens)
+    return pct .. " · " .. shared.fmt_amount(d.remain_tokens, unit)
   end
   return pct
 end
@@ -117,11 +118,13 @@ local function render_bar()
 
   local rows = {
     { key = noctalia.tr("tooltip.title"), value = (d.label ~= nil and d.label ~= "") and d.label or (d.package_name or "") },
-    { key = noctalia.tr("panel.used"), value = string.format("%s (%s)", shared.format_tokens(d.used_tokens), shared.format_percent(d.used_pct)) },
-    { key = noctalia.tr("panel.remaining"), value = shared.format_tokens(d.remain_tokens) },
-    { key = noctalia.tr("panel.total"), value = shared.format_tokens(d.total_tokens) },
-    { key = noctalia.tr("panel.today"), value = string.format("%s · %d %s", shared.format_tokens(d.tokens_24h), d.requests_24h, noctalia.tr("panel.requests_short")) },
+    { key = noctalia.tr("panel.used"), value = string.format("%s (%s)", shared.fmt_amount(d.used_tokens, d.unit), shared.format_percent(d.used_pct)) },
+    { key = noctalia.tr("panel.remaining"), value = shared.fmt_amount(d.remain_tokens, d.unit) },
+    { key = noctalia.tr("panel.total"), value = shared.fmt_amount(d.total_tokens, d.unit) },
   }
+  if d.unit ~= "usd" then
+    table.insert(rows, { key = noctalia.tr("panel.today"), value = string.format("%s · %d %s", shared.format_tokens(d.tokens_24h), d.requests_24h, noctalia.tr("panel.requests_short")) })
+  end
   if d.fetched_at and d.fetched_at > 0 then
     table.insert(rows, { key = noctalia.tr("panel.updated"), value = shared.format_clock(d.fetched_at) })
   end
